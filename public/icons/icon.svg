@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+<radialGradient id="bg" cx="50%" cy="38%" r="72%"><stop offset="0" stop-color="#A4ABBB"/><stop offset=".34" stop-color="#545A69"/><stop offset=".7" stop-color="#1B1D24"/><stop offset="1" stop-color="#08090B"/></radialGradient>
+<linearGradient id="sp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF5A66"/><stop offset=".55" stop-color="#E02B3D"/><stop offset="1" stop-color="#9E1424"/></linearGradient>
+<linearGradient id="hat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2B2E37"/><stop offset="1" stop-color="#08090B"/></linearGradient>
+<clipPath id="body"><path d="M256 470C176 410 92 340 92 246C92 186 136 148 184 148C220 148 246 168 256 200C266 168 292 148 328 148C376 148 420 186 420 246C420 340 336 410 256 470z"/></clipPath>
+<clipPath id="crown"><path d="M158 176C160 118 172 66 204 58C226 53 240 70 256 70C272 70 286 53 308 58C340 66 352 118 354 176L354 200L158 200z"/></clipPath>
+</defs>
+<rect width="512" height="512" fill="url(#bg)"/>
+<g transform="translate(256 262) scale(0.94) translate(-256 -262)">
+<path d="M256 470C176 410 92 340 92 246C92 186 136 148 184 148C220 148 246 168 256 200C266 168 292 148 328 148C376 148 420 186 420 246C420 340 336 410 256 470z" fill="url(#sp)"/>
+<g clip-path="url(#body)"><path transform="rotate(-9 256 180)" d="M60 100H452V178C400 226 330 240 256 240C182 240 112 226 60 178z" fill="#14161B" opacity=".34"/></g>
+<g transform="rotate(-9 256 180)">
+<path d="M158 176C160 118 172 66 204 58C226 53 240 70 256 70C272 70 286 53 308 58C340 66 352 118 354 176L354 200L158 200z" fill="url(#hat)"/>
+<path d="M157 180C158 160 160 146 162 134C220 152 292 152 350 134C352 146 354 160 355 180C292 198 220 198 157 180z" clip-path="url(#crown)" fill="#E9EAEE"/>
+<path d="M84 160C74 182 150 216 256 216C362 216 438 182 428 160C404 172 372 176 355 176C292 192 220 192 157 176C140 176 108 172 84 160z" fill="#0B0C0F"/>
+<path d="M84 160C108 172 140 176 157 176C220 192 292 192 355 176C372 176 404 172 428 160" fill="none" stroke="#5B6170" stroke-width="4" stroke-linecap="round"/>
+</g></g></svg>

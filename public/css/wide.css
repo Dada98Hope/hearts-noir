@@ -1,0 +1,80 @@
+/* Laptops and desktops: a table lying on its side, chat docked next to it and
+   a two-column lobby. The same query is in js/ui/game.js. */
+
+@media (hover: hover) {
+  .btn:hover:not(:disabled), .icon-btn:hover, .choice:hover:not(:disabled), .seat-main:hover .avatar { filter: brightness(1.14); }
+  .btn, .choice { transition: filter .15s, border-color .15s; }
+}
+
+@media (min-width: 1000px) and (min-height: 540px) {
+  /* ---- lobby ---- */
+  #lobby { max-width: none; }
+  .lobby-bar { padding: 18px 32px 6px; }
+  /* The name and your money stay put on the left while the career scrolls on the right. */
+  .lobby-scroll { width: 100%; max-width: 1180px; margin: 0 auto; padding: 0 40px 24px; display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
+  .brand { position: sticky; top: 50%; transform: translateY(-60%); padding: 0 24px 0 0; }
+  .home { padding-top: 14px; }
+  .brand h1 { font-size: clamp(58px, 6.4vw, 92px); }
+  .brand-bank { font-size: 38px; }
+  .brand-line { font-size: 15px; }
+
+  /* ---- sheets become windows in the middle ---- */
+  #sheet { max-width: 540px; max-height: min(88dvh, 860px); margin: auto; border-radius: 24px; border: var(--border-w) solid var(--border); }
+  #sheet.full { height: auto; max-height: min(88dvh, 860px); border-radius: 24px; }
+  #sheet.full .sheet-head { padding-top: 8px; }
+
+  /* ---- the table ---- */
+  #table { max-width: none; }
+  #table:not([hidden]) { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) clamp(250px, 23vw, 360px); }
+  #table.no-chat { grid-template-columns: minmax(0, 1fr) 0; }
+  .table-bar { grid-area: 1 / 1; padding: 8px 18px 0; }
+  .table-info { font-size: 14px; }
+  .arena { grid-area: 2 / 1; padding: 6px 26px 8px; display: grid; place-items: center; }
+  .rail, #fx { --u: min(.5cqw, .96cqh); --t: calc(var(--u) * 1.12); }
+  .rail { width: min(100%, 225cqh); height: min(100%, 64cqw); padding: calc(var(--u) * 2.4); border-radius: 999px; }
+  .felt { border-radius: 999px; }
+  .felt::before { inset: calc(var(--u) * 2.6); border-radius: 999px; }
+
+  .seat-left { top: 30%; left: 1%; } .seat-right { top: 30%; right: 1%; }
+  .seat-top { top: -2%; }
+  .pot { top: 40%; left: 26%; }
+  .trick { top: 41%; width: calc(var(--u) * 46); height: calc(var(--u) * 38); }
+  .in-trick.p0 { --dy: 9; } .in-trick.p2 { --dy: -9; }
+  .in-trick.p1 { --dx: -13; } .in-trick.p3 { --dx: 13; }
+  .feed { top: 67.5%; }
+
+  /* Your cards lie in one row along the near edge, with you on the left and your points on the right. */
+  .hero-zone { top: auto; bottom: 3.5%; }
+  .hero-cards { flex-direction: row; gap: 0; min-height: 0; padding-left: var(--lap); --lap: calc(var(--u) * 1.6); }
+  .hand-row { display: contents; }
+  .hand-card .card { --w: calc(var(--u) * 10.6); }
+  .hero-info { position: absolute; flex-direction: column; align-items: flex-start; gap: 5px; left: calc(50% + var(--u) * 62); bottom: calc(var(--u) * 14); }
+  .points-bar { width: calc(var(--u) * 22); height: max(6px, calc(var(--u) * 1.3)); }
+  .hero-seat { left: auto; right: calc(50% + var(--u) * 61); bottom: calc(var(--u) * 21); transform: translateY(50%); }
+  .timebank { right: calc(50% + var(--u) * 61); bottom: calc(var(--u) * 29); }
+
+  /* ---- buttons, with the key that does the same ---- */
+  .dock { grid-area: 3 / 1; padding: 6px 30px 18px; }
+  .dock-main { flex: none; width: min(100%, 600px); margin: 0 auto; gap: 10px; }
+  .dock .btn { min-height: 58px; font-size: 16.5px; }
+  .dock [data-do]::after {
+    font-size: 11px; font-weight: 700; line-height: 17px; min-width: 18px; padding: 0 4px; border-radius: 5px;
+    border: 1px solid currentColor; opacity: .5; text-align: center;
+  }
+  .dock :is([data-do="next"], [data-do="play"], [data-do="pass"], [data-do="skip"])::after { content: "␣"; content: "␣" / ""; }
+
+  /* ---- chat stays open ---- */
+  #chat-wrap { display: none; }
+  #chat-tray {
+    grid-area: 1 / 2 / 4 / 3; position: static; display: flex; flex-direction: column; min-height: 0; animation: none;
+    padding: 18px 16px; border-radius: 0; border-width: 0 0 0 1px; box-shadow: none;
+  }
+  .chat-log { flex: 1; min-height: 0; max-height: none; font-size: 14.5px; }
+  .chat-form { margin: 8px 0; }
+}
+
+/* Big monitors: buttons, chat and windows grow along with the table. */
+@media (min-width: 1600px) and (min-height: 800px) {
+  .table-bar, .dock, #chat-tray, #sheet, .lobby-bar, .lobby-scroll { zoom: 1.2; }
+  #sheet, #sheet.full { max-height: 72dvh; }
+}

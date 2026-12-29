@@ -1,0 +1,191 @@
+import { store } from '../app.js';
+import { AVATARS } from '../data/avatars.js';
+import { VERSION } from '../data/changelog.js';
+import { CASH_TIERS } from '../data/tiers.js';
+import { prizeFor } from '../engine/field.js';
+import { tierOf } from '../engine/table.js';
+import { $, ICON, L, cash, esc, fmt, perPoint, setHTML, signed, toast } from './dom.js';
+import { closeSheet, openSheet, refreshSheet } from './sheet.js';
+import { combined, openStats } from './stats.js';
+import { openSettings } from './settings.js';
+import { openSave, saveLine } from './saves.js';
+import { openChangelog } from './changelog.js';
+import { invitation, onlineNow, portrait, roomNews, tablesAt } from '../engine/people.js';
+import { inviteText } from '../engine/chat.js';
+import { lang } from '../i18n.js';
+import { openPlayers } from './players.js';
+import { careerHandlers, careerHome, openPending } from './career.js';
+import { nth } from './field.js';
+import { STAGES } from '../career.js';
+
+let actions; // { start(options), resume(), leave() } supplied by main
+
+export function initLobby(a) {
+  actions = a;
+  const handlers = {
+    save: openSave,
+    lang: () => store.setCfg({ lang: lang() === 'cs' ? 'en' : 'cs' }),
+    ...careerHandlers(o => actions.start(o)),
+    cash: () => openCashSetup(),
+    resume: () => actions.resume(),
+    leave: askLeave,
+    stats: openStats,
+    players: () => openPlayers({ join: joinTable, allowed }),
+    invite: () => { const i = invitation(store.state.people); if (i) joinTable(i.table); },
+    changelog: openChangelog,
+    settings: () => openSettings({ onSave: openSave })
+  };
+  $('lobby').addEventListener('click', e => {
+    const el = e.target.closest('[data-do]');
+    handlers[el?.dataset.do]?.(el.dataset.v);
+  });
+  setInterval(renderLobby, 60e3); // people come and go
+  setInterval(() => { if (!document.hidden) drawNews(); }, 4e3);
+  store.subscribe(renderLobby);
+  showLobby();
+}
+
+/** Back on the main menu, at the top: that's where your money and a waiting table are. */
+export function showLobby() {
+  renderLobby();
+  document.querySelector('.lobby-scroll').scrollTop = 0;
+  openPending();
+}
+
+/** Giving up a tournament can't be undone, so ask. A cash table just gives the chips back. */
+function askLeave() {
+  const { field: f } = store.loadTable();
+  if (!f) return actions.leave();
+  openSheet({
+    title: L('Forfeit?'),
+    render: () => `<p>${L('You will finish {place} of {n} and get {x}.', { place: nth(f.left), n: f.total, x: cash(prizeFor(f, f.left)) })}</p>
+      <button class="btn primary" data-do="stay">${L('Keep my seat')}</button><button class="btn danger" data-do="go">${L('Forfeit')}</button>`,
+    on: { stay: closeSheet, go: () => { closeSheet(); actions.leave(); } }
+  });
+}
+
+/** What's happening at the other tables right now. */
+function newsLine() {
+  const n = roomNews();
+  if (!n) return '';
+  const who = `<b>${esc(n.name)}</b>`;
+  return n.kind === 'pot' ? L('{who} won {x} at {room}', { who, x: cash(n.amount), room: n.room })
+    : n.kind === 'moon' ? L('{who} shot the moon at {room}', { who, room: n.room })
+    : n.kind === 'sit' ? L('{who} sat down at {room}', { who, room: n.room })
+    : L('{who} won {event} and {x}', { who, event: n.event, x: cash(n.amount) });
+}
+function drawNews() {
+  const el = $('news');
+  if (el && !$('lobby').hidden) setHTML(el, newsLine());
+}
+
+/** Your stage decides how high you may play. */
+const allowed = table => table.tier <= STAGES[store.career.stage].tier;
+
+function inviteCard() {
+  const i = invitation(store.state.people);
+  if (!i || !allowed(i.table) || store.career.bank < CASH_TIERS[i.table.tier].min) return '';
+  return `<div class="invite"><span class="avatar">${portrait(i.name)}</span><div><b>${esc(i.name)}</b><span>${esc(inviteText(i.name, i.table.id))}</span><small class="tabular">${i.table.name}, ${perPoint(CASH_TIERS[i.table.tier].point)}</small></div><button class="btn" data-do="invite">${L('Join')}</button></div>`;
+}
+
+export function renderLobby() {
+  if ($('lobby').hidden) return;
+  const d = combined(store.stats);
+  const t = store.loadTable();
+  const isCash = t?.mode === 'quick';
+  const stack = t && t.players[0].stack;
+  const top = document.querySelector('.lobby-scroll')?.scrollTop || 0;
+  const foot = `<div class="lobby-foot"><button class="btn" data-do="players">${ICON.people} ${L('Players')} <span class="online tabular" aria-label="${L('{n} online', { n: onlineNow().length })}"><i class="dot synced"></i>${onlineNow().length}</span></button><button class="btn" data-do="stats">${ICON.stats} ${L('Stats')}</button></div>`;
+  setHTML($('lobby'), `
+    <header class="lobby-bar">
+      <button class="profile" data-do="save">
+        <span class="avatar">${AVATARS.hero}</span>
+        <span style="min-width:0"><span class="profile-name">${store.cfg.heroName === 'You' ? L('Choose a nickname') : esc(store.cfg.heroName)}</span>
+        <span class="profile-sync"><i class="dot ${store.broken ? 'expired' : 'synced'}"></i>${saveLine()}</span></span>
+      </button>
+      <span class="lobby-tools"><button class="icon-btn" data-do="lang" aria-label="${lang() === 'cs' ? 'Switch to English' : 'Přepnout do češtiny'}">${lang() === 'cs' ? 'EN' : 'CZ'}</button>
+      <button class="icon-btn" data-do="settings" aria-label="${L('Settings')}">${ICON.settings}</button></span>
+    </header>
+    <div class="lobby-scroll">
+      <div class="brand">
+        <h1>Hearts Noir</h1>
+        <div class="brand-bank tabular">${cash(store.career.bank)}</div>
+        <div class="brand-line tabular">${d.hands ? L('{x} over {n} {n:hand|hands}', { x: signed(d.net), n: d.hands }) : L('Play money. Works offline.')}</div>
+      </div>
+      <div class="home">
+      ${t ? `<div class="resume">
+        <div class="resume-title">${isCash ? `${t.room ? `${t.room}, ` : ''}${perPoint(t.point)}` : esc(tierOf(t).name)}</div>
+        <div class="resume-desc tabular">${isCash ? L('Your seat is saved with {x}', { x: cash(stack) }) : L('{left} of {total} left. You have {n} {n:chip|chips}', { left: t.field.left, total: t.field.total, n: stack })}</div>
+        <div class="resume-row"><button class="btn" data-do="leave">${isCash ? L('Cash out') : L('Forfeit')}</button><button class="btn primary" data-do="resume">${L('Resume')}</button></div>
+      </div>` : inviteCard()}
+      ${careerHome(!!t, foot)}
+      <button class="news" data-do="players"><i class="dot synced"></i><span id="news"></span></button>
+      <button class="version tabular" data-do="changelog">${L('Version')} ${VERSION} · ${L("What's new")}</button>
+      </div>
+    </div>`);
+  document.querySelector('.lobby-scroll').scrollTop = top;
+  drawNews();
+}
+
+const friendly = name => store.state.people[name]?.hands >= 8;
+const mood = wild => (wild > 0.6 ? L('Wild') : wild > 0.53 ? L('Loose') : wild > 0.47 ? L('Mixed') : L('Careful'));
+
+function joinTable(table) {
+  if (store.loadTable()) return toast(L('Finish or leave your current table first'));
+  if (!allowed(table)) return toast(L('Your stage only allows up to {x}', { x: perPoint(CASH_TIERS[STAGES[store.career.stage].tier].point) }));
+  if (store.career.bank < CASH_TIERS[table.tier].min) return toast(L('You need {x} for that table', { x: cash(CASH_TIERS[table.tier].min) }));
+  openCashSetup(table);
+}
+
+/** @param {{id: string, tier: number}} [at] a table to start from; otherwise the best stake you can afford comfortably */
+function openCashSetup(at) {
+  const money = store.career.bank;
+  const tiers = CASH_TIERS.slice(0, STAGES[store.career.stage].tier + 1);
+  let tableId = at?.id, idx = at?.tier ?? Math.max(0, tiers.findLastIndex(x => money >= x.min * 4)), buyin;
+  const max = () => Math.min(tiers[idx].max, money);
+  const setBuyin = v => { buyin = Math.round(Math.max(tiers[idx].min, Math.min(max(), v))); };
+  // Suggest a quarter of your money at most, so one bad hand doesn't end everything.
+  const suggest = () => { const { point } = tiers[idx]; setBuyin(Math.min(point * 100, Math.floor(money / 4 / point) * point)); };
+  suggest();
+  const tables = () => tablesAt(idx);
+  const chosen = () => tables().find(x => x.id === tableId) || tables().slice().sort((a, b) => b.players.length - a.players.length)[0];
+  openSheet({
+    title: L('Cash game'), locked: true,
+    render() {
+      const tier = tiers[idx];
+      const mine = chosen();
+      return `<div class="group"><h3>${L('Price of a point')}</h3><div class="choices">${tiers.map((t, i) =>
+        `<button class="choice" data-do="tier" data-v="${i}" aria-pressed="${idx === i}" ${money < t.min ? 'disabled' : ''}><b class="tabular">${perPoint(t.point)}</b><span class="tabular">${L('Minimum {x}', { x: cash(t.min) })}</span></button>`).join('')}</div></div>
+      <div class="group"><h3>${L('Tables')}</h3><div class="stack">${tables().map(x => {
+        const pals = x.players.filter(friendly);
+        return `<button class="choice table-row" data-do="table" data-v="${x.id}" aria-pressed="${x === mine || x.id === mine.id}">
+          <span class="table-top"><b>${x.name}</b><span class="tabular">${L('{n}/{m} seated', { n: x.players.length, m: x.size })}</span></span>
+          <span class="table-sub tabular">${mood(x.wild)} · ${L('average pot {x}', { x: cash(x.avgPot) })}</span>
+          ${pals.length ? `<span class="table-pals">${L('You know {names}', { names: pals.map(esc).join(', ') })}</span>` : ''}</button>`;
+      }).join('')}</div></div>
+      <div class="group"><h3>${L('Buy-in')}</h3><div class="amount"><strong class="tabular" id="buyin">${cash(buyin)}</strong><span class="muted tabular" id="left">${L('{x} left', { x: cash(money - buyin) })}</span></div>
+        <input type="range" data-in="buyin" aria-label="${L('Buy-in')}" min="${tier.min}" max="${max()}" step="${tier.point}" value="${buyin}">
+        <div class="presets" style="grid-template-columns:repeat(4,1fr)">${[50, 100, 200, 'max'].map(v => [v, v === 'max' ? L('Max') : L('{n} pts', { n: v })]).map(([v, n]) => `<button class="btn" data-do="preset" data-v="${v}">${n}</button>`).join('')}</div></div>
+      <div class="row pinned"><button class="btn" data-do="back">${L('Back to your career')}</button><button class="btn primary" data-do="go">${L('Sit down')}</button></div>`;
+    },
+    on: {
+      back: closeSheet,
+      table: v => { tableId = v; refreshSheet(); },
+      tier: v => { idx = Number(v); suggest(); refreshSheet(); },
+      preset: v => { setBuyin(v === 'max' ? Infinity : tiers[idx].point * Number(v)); refreshSheet(); },
+      go: () => {
+        const x = chosen();
+        closeSheet();
+        actions.start({ mode: 'quick', tier: x.tier, lineup: x.players, room: x.name, tableNo: x.no, stack: buyin });
+      }
+    },
+    input: {
+      buyin: v => {
+        // The slider moves in whole points; its far end always means "everything allowed".
+        setBuyin(Number(v) + tiers[idx].point > max() ? max() : Number(v));
+        $('buyin').textContent = cash(buyin);
+        $('left').textContent = L('{x} left', { x: cash(money - buyin) });
+      }
+    }
+  });
+}
